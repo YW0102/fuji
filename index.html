@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>富士山+滑雪GOGO</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- SortableJS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #F2F2F7;
+            -webkit-tap-highlight-color: transparent;
+            color: #1C1C1E;
+            overscroll-behavior-y: none;
+            user-select: none;
+        }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .ios-glass {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .zipair-gradient { background: linear-gradient(135deg, #1A1A1A 0%, #333333 100%); }
+        .jetstar-gradient { background: linear-gradient(135deg, #FF5000 0%, #FF8C00 100%); }
+
+        .slide-up-enter-active, .slide-up-leave-active { transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+        .slide-up-enter-from, .slide-up-leave-to { transform: translateY(100%); }
+        
+        .fade-scale-enter-active, .fade-scale-leave-active { transition: all 0.2s ease; }
+        .fade-scale-enter-from, .fade-scale-leave-to { opacity: 0; transform: scale(0.95); }
+
+        .ios-shadow { box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05); }
+
+        /* SortableJS 樣式 */
+        .sortable-ghost { opacity: 0.4; background: #E5E7EB; }
+        .sortable-drag { opacity: 1; transform: scale(1.02); z-index: 50; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="app" class="max-w-md mx-auto h-[100dvh] flex flex-col relative bg-[#F2F2F7] overflow-hidden shadow-2xl">
+        
+        <!-- 背景裝飾 -->
+        <div class="absolute top-[-10%] left-[-20%] w-[80%] h-[40%] bg-blue-400/20 rounded-full blur-[100px] pointer-events-none"></div>
+        <div class="absolute bottom-[-10%] right-[-20%] w-[80%] h-[40%] bg-teal-400/20 rounded-full blur-[100px] pointer-events-none"></div>
+
+        <!-- Header -->
+        <header class="relative pt-14 pb-4 px-6 z-10 flex justify-between items-end transition-all duration-300 overflow-hidden text-white shadow-sm group shrink-0">
+            <div class="absolute inset-0 z-0">
+                <img :src="bgImage" class="w-full h-full object-cover object-center transition-transform duration-700" style="filter: brightness(0.65) contrast(1.1);"> 
+                <div class="absolute inset-0 bg-gradient-to-b from-black/40 to-black/10"></div>
+            </div>
+
+            <button @click="triggerBgUpload" class="absolute bottom-4 right-4 z-20 bg-black/30 backdrop-blur-md p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity text-white hover:bg-black/50">
+                <i class="fas fa-camera text-xs"></i>
+            </button>
+            <input type="file" ref="bgInput" class="hidden" accept="image/*" @change="handleBgUpload">
+
+            <div class="relative z-10 w-full flex justify-between items-end">
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <p class="text-xs font-semibold text-white/80 uppercase tracking-wider">{{ currentYear }}</p>
+                        <span v-if="isFirebaseEnabled" class="flex items-center gap-1 bg-white/20 backdrop-blur-md px-1.5 py-0.5 rounded text-[9px] font-bold text-green-300">
+                            <i class="fas fa-circle text-[6px] animate-pulse"></i> 雲端同步中
+                        </span>
+                        <span v-else class="flex items-center gap-1 bg-white/10 backdrop-blur-md px-1.5 py-0.5 rounded text-[9px] font-bold text-gray-300">
+                            <i class="fas fa-save text-[8px]"></i> 本機模式
+                        </span>
+                    </div>
+                    <h1 class="text-[30px] font-bold leading-tight tracking-tight text-white drop-shadow-md">
+                        {{ getTabTitle(currentTab) }}
+                    </h1>
+                </div>
+                <div class="relative group/avatar cursor-pointer" @click="triggerAvatarUpload">
+                    <div class="w-14 h-14 rounded-full bg-white/90 overflow-hidden border-2 border-white/50 shadow-lg p-0.5 relative">
+                        <img :src="avatarImage" class="w-full h-full object-cover rounded-full">
+                    </div>
+                    <div class="absolute -bottom-1 -right-1 bg-white text-black w-6 h-6 rounded-full flex items-center justify-center shadow-md border border-gray-200">
+                        <i class="fas fa-camera text-[10px]"></i>
+                    </div>
+                </div>
+                <input type="file" ref="avatarInput" class="hidden" accept="image/*" @change="handleAvatarUpload">
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto hide-scrollbar pb-32 px-5 relative z-0" ref="scrollContainer">
+            
+            <!-- 行程 Tab -->
+            <transition name="fade-scale" mode="out-in">
+                <div v-if="currentTab === 'itinerary'" key="itinerary">
+                    <div class="sticky top-0 z-20 py-4 -mx-5 px-5 bg-[#F2F2F7]/90 backdrop-blur-md transition-all">
+                        <div class="flex overflow-x-auto hide-scrollbar gap-3 snap-x p-1">
+                            <button v-for="(day, index) in days" :key="index" @click="activeDateIndex = index" class="flex-shrink-0 snap-center flex flex-col items-center justify-center w-[60px] h-[72px] rounded-[20px] transition-all duration-300 relative overflow-hidden" :class="activeDateIndex === index ? 'bg-[#1C1C1E] text-white shadow-lg scale-105' : 'bg-white text-gray-400 shadow-sm'">
+                                <span class="text-[10px] font-semibold uppercase tracking-wide opacity-80">{{ day.shortDate }}</span>
+                                <span class="text-xl font-bold mt-0.5">{{ day.dayNum }}</span>
+                                <div v-if="activeDateIndex === index" class="absolute bottom-2 w-1 h-1 bg-white rounded-full"></div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between mb-6 mt-2">
+                        <div>
+                            <h2 class="text-lg font-bold text-gray-800">{{ currentDayData.title }}</h2>
+                            <div class="flex items-center text-sm text-gray-500 mt-0.5"><i class="fas fa-map-marker-alt text-xs mr-1.5 text-blue-500"></i>{{ currentDayData.location }}</div>
+                        </div>
+                        <div class="ios-glass px-3 py-1.5 rounded-full flex items-center gap-2 shadow-sm">
+                            <i :class="getWeatherIcon(currentDayData.weather)" class="text-lg"></i><span class="text-sm font-semibold">{{ currentDayData.temp }}°</span>
+                        </div>
+                    </div>
+
+                    <!-- 行程列表 -->
+                    <div class="space-y-4 pb-4" id="itinerary-list">
+                        <div v-for="(event, index) in currentDayData.events" :key="event.id" :data-id="event.id" class="group relative transition-all duration-200">
+                            
+                            <!-- 航班 -->
+                            <div v-if="event.type === 'flight'" :class="event.airline === 'ZIPAIR' ? 'zipair-gradient' : 'jetstar-gradient'" class="rounded-[24px] p-5 text-white shadow-lg relative overflow-hidden active:scale-95 transition-transform duration-200 cursor-pointer" @click="openEditModal(event)">
+                                <div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10 mix-blend-overlay"></div>
+                                <div class="flex justify-between items-start mb-6 relative z-10">
+                                    <div class="bg-white/10 backdrop-blur-md px-3 py-1 rounded-full border border-white/10"><span class="text-xs font-bold tracking-wider">{{ event.airline }}</span></div>
+                                    <div class="flex items-center gap-3">
+                                        <div class="text-right"><div class="text-xs opacity-60 font-medium">FLIGHT</div><div class="text-sm font-bold tracking-widest font-mono">{{ event.flightNo }}</div></div>
+                                        <button @click.stop="deleteEvent(event.id)" class="w-10 h-10 -mr-2 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors z-20"><i class="fas fa-trash-alt text-sm"></i></button>
+                                    </div>
+                                </div>
+                                <div class="flex justify-between items-center relative z-10">
+                                    <div class="text-left"><div class="text-3xl font-black tracking-tight">{{ event.depCode }}</div><div class="text-sm opacity-80 mt-1">{{ event.depTime }}</div></div>
+                                    <div class="flex-1 px-4 flex flex-col items-center"><div class="text-[10px] opacity-60 mb-1 tracking-widest uppercase">{{ event.duration }}</div><div class="w-full flex items-center gap-2"><div class="h-[2px] flex-1 bg-white/30 rounded-full"></div><i class="fas fa-plane text-xs"></i><div class="h-[2px] flex-1 bg-white/30 rounded-full"></div></div></div>
+                                    <div class="text-right"><div class="text-3xl font-black tracking-tight">{{ event.arrCode }}</div><div class="text-sm opacity-80 mt-1">{{ event.arrTime }}</div></div>
+                                </div>
+                            </div>
+
+                            <!-- 美食/一般 -->
+                            <div v-else class="bg-white rounded-[24px] p-4 ios-shadow relative overflow-hidden active:bg-gray-50 transition-colors cursor-pointer border border-white/50" :class="event.type === 'dining' ? 'border-l-[6px] border-l-orange-400' : ''" @click="openEditModal(event)">
+                                <div class="flex gap-4">
+                                    <div class="flex flex-col items-center justify-start min-w-[50px]">
+                                        <span class="text-sm font-bold text-gray-900">{{ event.time }}</span>
+                                        <div class="h-full w-[2px] bg-gray-100 mt-2 rounded-full"></div>
+                                    </div>
+                                    <div class="flex-1 pb-2">
+                                        <div v-if="event.type === 'dining'" class="flex items-center gap-2 mb-1"><span class="bg-orange-100 text-orange-600 text-[10px] px-2 py-0.5 rounded-full font-bold">必吃</span><h3 class="text-base font-bold text-gray-900">{{ event.title }}</h3></div>
+                                        <h3 v-else class="text-base font-bold text-gray-900 mb-1">{{ event.title }}</h3>
+                                        <p class="text-sm text-gray-500 leading-relaxed whitespace-pre-line">{{ event.desc }}</p>
+                                    </div>
+                                    <div class="flex flex-col gap-2 justify-center">
+                                        <button @click.stop="deleteEvent(event.id)" class="w-10 h-10 flex items-center justify-center text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-full transition-all z-20"><i class="fas fa-trash-alt text-sm"></i></button>
+                                        <a :href="getEventLink(event)" target="_blank" @click.stop class="w-10 h-10 rounded-full bg-gray-100 text-blue-500 flex items-center justify-center hover:bg-blue-500 hover:text-white transition-all shadow-sm"><i class="fas fa-location-arrow text-sm"></i></a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="h-20 flex items-center justify-center">
+                            <button @click="openAddModal" class="flex items-center gap-2 text-gray-400 hover:text-blue-500 transition-colors text-sm font-medium px-4 py-2 rounded-full hover:bg-white/50"><i class="fas fa-plus-circle"></i> 新增行程</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 美食 Tab -->
+                <div v-else-if="currentTab === 'dining'" key="dining">
+                    <div class="grid grid-cols-1 gap-4 mt-4">
+                        <div v-for="place in restaurants" :key="place.id" class="bg-white rounded-[24px] ios-shadow border border-white/50 relative overflow-hidden flex flex-col">
+                            <div class="p-5 flex justify-between items-start">
+                                <div><span class="inline-block px-2 py-1 bg-gray-100 text-gray-600 text-[10px] font-bold rounded-md mb-2">{{ place.location }}</span><h3 class="text-xl font-bold text-gray-900 mb-1">{{ place.name }}</h3><p class="text-sm text-gray-500">{{ place.note }}</p></div>
+                                <button @click="addRestaurantToItinerary(place)" class="w-10 h-10 rounded-full bg-black text-white flex items-center justify-center shadow-lg active:scale-90 transition-transform"><i class="fas fa-plus text-sm"></i></button>
+                            </div>
+                            <!-- Google Maps Embed -->
+                            <div class="w-full h-32 bg-gray-100 border-t border-gray-100 relative">
+                                <iframe width="100%" height="100%" :src="'https://maps.google.com/maps?q='+encodeURIComponent(place.name + ' ' + place.location)+'&t=&z=15&ie=UTF8&iwloc=&output=embed'" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" class="filter grayscale-[20%] opacity-90"></iframe>
+                                <a :href="getGoogleMapLink(place.name + ' ' + place.location)" target="_blank" class="absolute inset-0 bg-transparent z-10"></a>
+                            </div>
+                            <div class="p-3 border-t border-gray-100 flex justify-between items-center bg-gray-50">
+                                <a :href="getGoogleMapLink(place.name + ' ' + place.location)" target="_blank" class="text-xs font-bold text-blue-500 flex items-center gap-1"><i class="fas fa-map-pin"></i> 查看地圖</a>
+                                <button @click.stop="deleteRestaurant(place.id)" class="text-xs font-bold text-red-400 px-2 py-1 flex items-center gap-1"><i class="fas fa-trash-alt"></i> 移除</button>
+                            </div>
+                        </div>
+                        <button @click="showAddRestaurantModal = true" class="mt-4 w-full py-4 border-2 border-dashed border-gray-300 rounded-[24px] text-gray-400 font-bold hover:bg-white hover:border-blue-400 hover:text-blue-500 transition-all flex items-center justify-center gap-2"><i class="fas fa-utensils"></i> 新增必吃</button>
+                    </div>
+                </div>
+
+                <!-- 記帳 Tab -->
+                <div v-else-if="currentTab === 'wallet'" key="wallet">
+                    <div class="bg-gradient-to-br from-[#2c3e50] to-[#000000] rounded-[24px] p-6 text-white shadow-2xl mt-4 relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-[50px]"></div>
+                        <div class="relative z-10">
+                            <p class="text-xs font-medium opacity-70 uppercase tracking-widest mb-1">Total Expenses</p>
+                            <h2 class="text-4xl font-bold mb-6">NT$ {{ totalCost.toLocaleString() }}</h2>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div><div class="flex items-center gap-1.5 mb-1"><div class="w-2 h-2 rounded-full bg-green-400"></div><span class="text-xs opacity-70">Paid</span></div><p class="font-semibold text-lg">{{ totalPaid.toLocaleString() }}</p></div>
+                                <div><div class="flex items-center gap-1.5 mb-1"><div class="w-2 h-2 rounded-full bg-orange-400"></div><span class="text-xs opacity-70">Pending</span></div><p class="font-semibold text-lg">{{ totalPending.toLocaleString() }}</p></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-6 bg-white rounded-[24px] p-1 ios-shadow flex items-center">
+                        <input v-model="newExpense.item" type="text" placeholder="項目" class="flex-1 bg-transparent border-0 px-4 py-3 text-sm focus:ring-0">
+                        <div class="w-[1px] h-6 bg-gray-200"></div>
+                        <input v-model="newExpense.amount" type="number" placeholder="$" class="w-20 bg-transparent border-0 px-3 py-3 text-sm focus:ring-0 text-right">
+                        <button @click="addExpense" class="w-10 h-10 bg-blue-500 rounded-full text-white flex items-center justify-center shadow-md m-1 active:scale-90 transition-transform"><i class="fas fa-arrow-up text-sm"></i></button>
+                    </div>
+                    <div class="flex justify-center mt-2 gap-2">
+                        <button @click="newExpense.status = 'pending'" :class="newExpense.status === 'pending' ? 'bg-orange-100 text-orange-600' : 'text-gray-400'" class="text-[10px] px-3 py-1 rounded-full font-bold transition-all">待付</button>
+                        <button @click="newExpense.status = 'paid'" :class="newExpense.status === 'paid' ? 'bg-green-100 text-green-600' : 'text-gray-400'" class="text-[10px] px-3 py-1 rounded-full font-bold transition-all">已付</button>
+                    </div>
+                    <div class="mt-6 space-y-3">
+                        <div v-for="exp in allExpenses" :key="exp.id" class="flex items-center justify-between p-3 bg-white rounded-2xl border border-gray-100">
+                            <div class="flex items-center gap-3">
+                                <div @click="toggleStatus(exp)" :class="exp.status === 'paid' ? 'bg-green-500' : 'bg-orange-400'" class="w-2 h-2 rounded-full cursor-pointer"></div><span class="text-sm font-semibold text-gray-700">{{ exp.item }}</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="font-mono font-bold text-sm text-gray-900">{{ exp.amount.toLocaleString() }}</span>
+                                <button @click.stop="deleteExpense(exp.id)" class="text-gray-300 hover:text-red-500 p-2"><i class="fas fa-times-circle"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </transition>
+        </main>
+
+        <nav class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-[#1C1C1E]/80 backdrop-blur-xl text-white/50 rounded-full px-2 py-2 flex items-center gap-1 shadow-2xl border border-white/10 z-50 transition-all duration-300">
+            <button @click="currentTab = 'itinerary'" :class="currentTab === 'itinerary' ? 'bg-white text-black' : 'hover:text-white'" class="px-6 py-3 rounded-full flex items-center gap-2 transition-all"><i class="fas fa-calendar-alt text-lg"></i><span v-if="currentTab === 'itinerary'" class="text-xs font-bold">行程</span></button>
+            <button @click="currentTab = 'dining'" :class="currentTab === 'dining' ? 'bg-white text-black' : 'hover:text-white'" class="px-6 py-3 rounded-full flex items-center gap-2 transition-all"><i class="fas fa-utensils text-lg"></i><span v-if="currentTab === 'dining'" class="text-xs font-bold">美食</span></button>
+            <button @click="currentTab = 'wallet'" :class="currentTab === 'wallet' ? 'bg-white text-black' : 'hover:text-white'" class="px-6 py-3 rounded-full flex items-center gap-2 transition-all"><i class="fas fa-wallet text-lg"></i><span v-if="currentTab === 'wallet'" class="text-xs font-bold">記帳</span></button>
+        </nav>
+
+        <!-- Edit/Add Modal -->
+        <transition name="slide-up">
+            <div v-if="showModal" class="fixed inset-0 z-50 flex items-end justify-center">
+                <div class="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity" @click="closeModal"></div>
+                <div class="bg-white w-full max-w-md rounded-t-[32px] p-6 relative z-10 shadow-[0_-10px_40px_rgba(0,0,0,0.2)] max-h-[90vh] overflow-y-auto">
+                    <div class="w-12 h-1.5 bg-gray-300 rounded-full mx-auto mb-6"></div>
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-2xl font-bold text-gray-900">{{ isEditing ? '編輯行程' : '新增行程' }}</h3>
+                        <button v-if="isEditing" @click.stop="deleteEvent(editingEvent.id)" class="w-10 h-10 rounded-full bg-red-50 text-red-500 flex items-center justify-center active:scale-90 transition-transform"><i class="fas fa-trash-alt text-lg"></i></button>
+                    </div>
+                    <div v-if="addingFromRestaurant" class="bg-orange-50 text-orange-800 text-xs p-3 rounded-xl mb-4 flex items-center gap-2"><i class="fas fa-info-circle"></i><span>正在安排餐廳，請選擇日期與時間</span></div>
+                    <div class="space-y-4">
+                        <div v-if="editingEvent.type !== 'flight'">
+                            <div class="bg-gray-50 p-1 rounded-2xl mb-4 flex">
+                                <select v-model="editingEvent.dateKey" class="w-full bg-transparent border-0 text-sm font-semibold text-gray-700 py-3 px-4 focus:ring-0">
+                                    <option v-for="day in days" :key="day.fullDate" :value="day.fullDate">{{ day.title }} ({{ day.shortDate }})</option>
+                                </select>
+                            </div>
+                            <div class="flex gap-3 mb-4">
+                                <input v-model="editingEvent.time" type="time" class="bg-gray-50 border-0 rounded-2xl px-4 py-4 text-gray-900 font-bold focus:ring-2 focus:ring-blue-500 w-1/3">
+                                <input v-model="editingEvent.title" type="text" placeholder="標題" class="bg-gray-50 border-0 rounded-2xl px-4 py-4 text-gray-900 font-bold focus:ring-2 focus:ring-blue-500 flex-1">
+                            </div>
+                            <div class="mb-4">
+                                <label class="text-xs font-bold text-gray-400 uppercase tracking-wider ml-1 mb-1 block">導航設定</label>
+                                <div class="relative"><i class="fas fa-link absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i><input v-model="editingEvent.locationUrl" type="text" placeholder="貼上 Google Maps 連結 (選填)" class="w-full bg-gray-50 border-0 rounded-2xl pl-10 pr-4 py-3 text-sm text-gray-600 focus:ring-2 focus:ring-blue-500"></div>
+                            </div>
+                            <textarea v-model="editingEvent.desc" rows="3" placeholder="備註..." class="w-full bg-gray-50 border-0 rounded-2xl px-4 py-3 text-sm text-gray-600 focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+                        </div>
+                        <div v-else class="space-y-3">
+                            <label class="block text-sm font-bold text-gray-700">航班代號</label>
+                            <input v-model="editingEvent.flightNo" type="text" class="w-full bg-gray-50 border-0 rounded-xl px-4 py-3 font-bold">
+                        </div>
+                    </div>
+                    <button @click="saveEvent" class="w-full bg-[#1C1C1E] text-white py-4 rounded-[20px] font-bold text-lg mt-8 shadow-xl active:scale-95 transition-transform">儲存變更</button>
+                </div>
+            </div>
+        </transition>
+
+        <transition name="slide-up">
+            <div v-if="showAddRestaurantModal" class="fixed inset-0 z-50 flex items-end justify-center">
+                <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" @click="showAddRestaurantModal = false"></div>
+                <div class="bg-white w-full max-w-md rounded-t-[32px] p-6 relative z-10">
+                    <div class="w-12 h-1.5 bg-gray-300 rounded-full mx-auto mb-6"></div>
+                    <h3 class="text-2xl font-bold text-gray-900 mb-6">新增必吃美食</h3>
+                    <div class="space-y-3">
+                        <input v-model="newRestaurant.name" type="text" placeholder="餐廳名稱" class="w-full bg-gray-50 border-0 rounded-2xl px-4 py-4 font-bold">
+                        <input v-model="newRestaurant.location" type="text" placeholder="地點 (如: 河口湖)" class="w-full bg-gray-50 border-0 rounded-2xl px-4 py-4">
+                        <input v-model="newRestaurant.note" type="text" placeholder="備註" class="w-full bg-gray-50 border-0 rounded-2xl px-4 py-4">
+                    </div>
+                    <button @click="addRestaurant" class="w-full bg-blue-500 text-white py-4 rounded-[20px] font-bold text-lg mt-6">新增</button>
+                </div>
+            </div>
+        </transition>
+    </div>
+
+    <!-- ES Module & App Logic -->
+    <script type="module">
+        import { createApp, ref, computed, onMounted, watch, nextTick } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.js';
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getFirestore, doc, setDoc, onSnapshot, updateDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+        // ============================================
+        // 🚨 請把您的 Firebase Config 貼在下方
+        // ============================================
+        const firebaseConfig = {
+             apiKey: "AIzaSyCLrq4AilWiVCuhQxIjEAjISzWUIbTvPNc",
+    authDomain: "fuji-eb945.firebaseapp.com",
+    projectId: "fuji-eb945",
+    storageBucket: "fuji-eb945.firebasestorage.app",
+    messagingSenderId: "3255251380",
+    appId: "1:3255251380:web:87fe0cc88acc5cc48202e1",
+    measurementId: "G-EVLSFRH6YW"
+        };
+
+        createApp({
+            setup() {
+                const currentTab = ref('itinerary');
+                const activeDateIndex = ref(0);
+                const showModal = ref(false);
+                const showAddRestaurantModal = ref(false);
+                const isEditing = ref(false);
+                const addingFromRestaurant = ref(false);
+                const imgError = ref(false);
+                const originalDateKey = ref('');
+                const scrollContainer = ref(null);
+                const currentYear = new Date().getFullYear();
+                const bgImage = ref('https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?q=80&w=1000&auto=format&fit=crop');
+                const bgInput = ref(null);
+                const avatarImage = ref('https://cdn-icons-png.flaticon.com/512/3220/3220664.png'); // 夫妻頭像
+                const avatarInput = ref(null);
+                const sortableInstance = ref(null);
+                
+                const isFirebaseEnabled = ref(false);
+                const isRemoteUpdate = ref(false); 
+                let db = null;
+                const TRIP_ID = 'my-trip-2026';
+
+                const handleImageError = () => { imgError.value = true; };
+
+                const days = ref([
+                    { dayNum: '22', shortDate: 'Sun', fullDate: '2026-02-22', title: '富士山+滑雪GOGO', location: '池袋', weather: 'cloudy', temp: 8 },
+                    { dayNum: '23', shortDate: 'Mon', fullDate: '2026-02-23', title: '富士山移動', location: '河口湖', weather: 'sunny', temp: 5 },
+                    { dayNum: '24', shortDate: 'Tue', fullDate: '2026-02-24', title: '五湖自駕', location: '河口湖', weather: 'sunny', temp: 4 },
+                    { dayNum: '25', shortDate: 'Wed', fullDate: '2026-02-25', title: '跨縣移動', location: '越後湯澤', weather: 'cloudy', temp: 1 },
+                    { dayNum: '26', shortDate: 'Thu', fullDate: '2026-02-26', title: '滑雪特訓', location: '岩原雪場', weather: 'snow', temp: -5 },
+                    { dayNum: '27', shortDate: 'Fri', fullDate: '2026-02-27', title: '撤退回京', location: '上野', weather: 'sunny', temp: 9 },
+                    { dayNum: '28', shortDate: 'Sat', fullDate: '2026-02-28', title: '最後採購', location: '成田', weather: 'sunny', temp: 11 },
+                    { dayNum: '01', shortDate: 'Sun', fullDate: '2026-03-01', title: '返台', location: '機場', weather: 'cloudy', temp: 8 },
+                ]);
+
+                const itineraryData = ref({
+                    '2026-02-22': [
+                        { id: 100, type: 'flight', airline: 'ZIPAIR', flightNo: 'ZG 786', depCode: 'TPE', depTime: '15:25', depTerminal: 'T1', arrCode: 'NRT', arrTime: '19:30', arrTerminal: 'T1', duration: '3h 05m' },
+                        { id: 101, time: '20:30', title: '搭乘 Skyliner', desc: '前往日暮里 → 轉山手線至池袋\n入境審查約 1 小時' },
+                        { id: 102, time: '22:00', title: 'Super Hotel 池袋北口', desc: 'Check-in', locationUrl: 'https://maps.app.goo.gl/example' }
+                    ],
+                    '2026-02-23': [
+                        { id: 201, time: '09:30', title: '池袋 → 新宿', desc: '搭車至新宿站' },
+                        { id: 202, time: '10:30', title: '搭乘富士回遊', desc: '需搶票！\n行李：提早排隊搶車廂連接處行李架' },
+                        { id: 203, time: '12:17', title: '抵達富士山站', desc: '' },
+                        { id: 204, time: '12:30', title: 'ORIX Rent-A-Car 富士山站店', desc: '費用 20,570 円\n行李：29吋放後車廂，20吋放後座' },
+                        { id: 205, time: '14:00', title: '午餐 & 採購', desc: '富士吉田午餐 → 超市採購' },
+                        { id: 206, time: '18:00', title: '民宿 Check-in', desc: '河口湖大石民宿' },
+                        { id: 207, time: '20:00', title: '河口湖冬花火', desc: '晚上看煙火' }
+                    ],
+                    '2026-02-24': [
+                        { id: 301, time: '09:00', title: '富士五湖自駕遊', desc: '西湖合掌村、精進湖、本栖湖、忍野八海\n行李：丟民宿或車上，輕鬆玩' },
+                        { id: 302, time: '18:00', title: '返回民宿', desc: '河口湖大石民宿' }
+                    ],
+                    '2026-02-25': [
+                        { id: 401, time: '09:00', title: '新倉山淺間公園', desc: '上午行程' },
+                        { id: 402, time: '11:30', title: '富士山站還車', desc: '準時還車' },
+                        { id: 403, time: '12:20', title: '搭高速巴士往新宿', desc: '需訂票\n行李：放巴士底層行李艙' },
+                        { id: 404, time: '14:10', title: '抵達新宿 → 大宮', desc: '轉乘 JR 埼京線至大宮\n行李：通勤電車，請往車頭/車尾移動' },
+                        { id: 405, time: '15:45', title: '搭新幹線往湯澤', desc: '大宮 → 越後湯澤\n🔥 務必預約「車廂最後一排座位」放行李' },
+                        { id: 406, time: '16:35', title: '抵達越後湯澤', desc: '搭計程車去民宿 (避免雪地拖行李)' },
+                        { id: 407, time: '17:30', title: '民宿 Check-in', desc: '越後湯澤民宿' }
+                    ],
+                    '2026-02-26': [
+                        { id: 501, time: '09:00', title: 'SB Station 租裝備', desc: '位於岩原滑雪場旁邊' },
+                        { id: 502, time: '09:30', title: '滑雪 Day 1', desc: '全天教練課' },
+                        { id: 503, time: '18:00', title: '民宿休息', desc: '越後湯澤民宿' }
+                    ],
+                    '2026-02-27': [
+                        { id: 601, time: '09:00', title: '滑雪 Day 2', desc: '上午：半天教練課\n下午：練習至 16:30' },
+                        { id: 602, time: '16:30', title: '歸還裝備', desc: 'SB Station' },
+                        { id: 603, time: '18:30', title: '搭新幹線回上野', desc: '需搶票\n🔥 務必預約「車廂最後一排座位」' },
+                        { id: 604, time: '20:00', title: '抵達上野站', desc: '搭計程車去飯店 (約 800-1000 日圓)' },
+                        { id: 605, time: '20:30', title: 'APA Hotel 上野站南', desc: 'Check-in' }
+                    ],
+                    '2026-02-28': [
+                        { id: 701, time: '09:00', title: '退房 & 寄行李', desc: '搭計程車把行李載去「京成上野站置物櫃」寄放' },
+                        { id: 702, time: '10:00', title: '東京採購', desc: '淺草、上野阿美橫町、多慶屋' },
+                        { id: 703, time: '19:00', title: '前往機場', desc: '京成上野站領行李 → 搭車去成田' },
+                        { id: 704, time: '20:30', title: '東橫INN 成田機場', desc: 'Check-in' }
+                    ],
+                    '2026-03-01': [
+                        { id: 801, time: '06:15', title: '前往機場', desc: '搭飯店接駁車至第三航廈 (T3)' },
+                        { id: 802, type: 'flight', airline: 'Jetstar', flightNo: 'GK 13', depCode: 'NRT', depTime: '08:30', depTerminal: 'T3', arrCode: 'TPE', arrTime: '11:50', arrTerminal: 'T1', duration: '4h 20m' }
+                    ]
+                });
+
+                const restaurants = ref([
+                    { id: 1, name: '富士吉田烏龍麵', location: '河口湖', note: '必吃鄉土料理，麵條非常有嚼勁' },
+                    { id: 2, name: '中野屋 (Nakanoya)', location: '越後湯澤', note: '車站東口名店，必點舞茸天婦羅' },
+                    { id: 3, name: '保良 (Yasuyoshi) 燒肉', location: '越後湯澤', note: '在地人推薦，務必提前預約' },
+                    { id: 4, name: '名代 宇奈とと', location: '上野', note: '平價鰻魚飯，CP值超高' },
+                ]);
+
+                const expenses = ref([
+                    { id: 1, item: '去程機票 (2/22)', amount: 7400, status: 'paid' },
+                    { id: 2, item: '回程機票 (3/1)', amount: 14414, status: 'paid' },
+                    { id: 3, item: '住宿: 池袋 Super Hotel', amount: 3717, status: 'paid' },
+                    { id: 4, item: '住宿: 河口湖大石民宿 (2晚)', amount: 5433, status: 'paid' },
+                    { id: 5, item: '住宿: 越後湯澤民宿 (2晚)', amount: 7002, status: 'paid' },
+                    { id: 6, item: '住宿: APA Hotel 上野站南', amount: 3324, status: 'paid' },
+                    { id: 7, item: '住宿: 東橫INN 成田機場', amount: 1994, status: 'paid' },
+                    { id: 8, item: '滑雪教練費', amount: 18868, status: 'paid' },
+                    { id: 9, item: '早鳥雪票 (4張)', amount: 2898, status: 'paid' },
+                    { id: 10, item: '自購裝備 (淘寶+迪卡儂)', amount: 9387, status: 'paid' },
+                    { id: 11, item: '補買裝備 (手套/護臀)', amount: 1500, status: 'pending' },
+                    { id: 12, item: '現場租借裝備', amount: 7040, status: 'pending' },
+                    { id: 13, item: '租車費用 (含保險/雪胎)', amount: 4525, status: 'pending' },
+                    { id: 14, item: '租車油資', amount: 440, status: 'pending' },
+                    { id: 15, item: 'Skyliner 機場快線', amount: 1130, status: 'pending' },
+                    { id: 16, item: '富士回遊特急', amount: 1820, status: 'pending' },
+                    { id: 17, item: '高速巴士 (富士山-新宿)', amount: 970, status: 'pending' },
+                    { id: 18, item: '市區 JR 電車', amount: 500, status: 'pending' },
+                    { id: 19, item: '新幹線 (大宮-湯澤)', amount: 2640, status: 'pending' },
+                    { id: 20, item: '新幹線 (湯澤-上野)', amount: 2760, status: 'pending' },
+                    { id: 21, item: '計程車 (接駁)', amount: 1350, status: 'pending' },
+                    { id: 22, item: '成田機場交通', amount: 460, status: 'pending' },
+                    { id: 23, item: '餐飲/門票/購物金', amount: 19000, status: 'pending' },
+                    { id: 24, item: '保險/網卡', amount: 3000, status: 'pending' }
+                ]);
+
+                // Edit Logic
+                const editingEvent = ref({});
+                const newRestaurant = ref({ name: '', location: '', note: '' });
+                const newExpense = ref({ item: '', amount: '', status: 'pending' });
+
+                const currentDayData = computed(() => {
+                    const day = days.value[activeDateIndex.value];
+                    const events = itineraryData.value[day.fullDate] || [];
+                    // Sortable handles visual order, no auto-sort by time here to allow custom order
+                    return { ...day, events };
+                });
+
+                const allExpenses = computed(() => [...expenses.value].reverse());
+
+                const getWeatherIcon = (type) => {
+                    const icons = { 'sunny': 'fas fa-sun text-orange-400', 'cloudy': 'fas fa-cloud text-gray-400', 'rain': 'fas fa-cloud-rain text-blue-400', 'snow': 'fas fa-snowflake text-cyan-300' };
+                    return icons[type] || 'fas fa-cloud';
+                };
+
+                const getTabTitle = (tab) => {
+                    if(tab === 'itinerary') return '富士山+滑雪 GO';
+                    if(tab === 'dining') return 'Dining';
+                    if(tab === 'wallet') return 'Wallet';
+                    return '';
+                };
+
+                const getEventLink = (event) => {
+                    if (event.locationUrl && event.locationUrl.trim() !== '') return event.locationUrl;
+                    return getGoogleMapLink(event.title);
+                };
+
+                const getGoogleMapLink = (location) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
+
+                const openAddModal = () => {
+                    isEditing.value = false;
+                    addingFromRestaurant.value = false;
+                    const dateKey = days.value[activeDateIndex.value].fullDate;
+                    editingEvent.value = { dateKey, time: '', title: '', desc: '', locationUrl: '' }; 
+                    showModal.value = true;
+                };
+
+                const openEditModal = (event) => {
+                    isEditing.value = true;
+                    addingFromRestaurant.value = false;
+                    const dateKey = days.value[activeDateIndex.value].fullDate;
+                    originalDateKey.value = dateKey;
+                    const eventCopy = JSON.parse(JSON.stringify(event));
+                    if(!eventCopy.locationUrl) eventCopy.locationUrl = '';
+                    editingEvent.value = { dateKey, ...eventCopy };
+                    showModal.value = true;
+                };
+
+                const closeModal = () => {
+                    showModal.value = false;
+                    editingEvent.value = {};
+                };
+
+                const saveEvent = () => {
+                    const newDateKey = editingEvent.value.dateKey;
+                    const oldDateKey = originalDateKey.value;
+
+                    if (!itineraryData.value[newDateKey]) itineraryData.value[newDateKey] = [];
+
+                    if (isEditing.value) {
+                        if (newDateKey === oldDateKey) {
+                            const index = itineraryData.value[oldDateKey].findIndex(e => e.id === editingEvent.value.id);
+                            if (index !== -1) itineraryData.value[oldDateKey][index] = { ...editingEvent.value };
+                        } else {
+                            itineraryData.value[oldDateKey] = itineraryData.value[oldDateKey].filter(e => e.id !== editingEvent.value.id);
+                            itineraryData.value[newDateKey].push({ ...editingEvent.value });
+                            const newDayIndex = days.value.findIndex(d => d.fullDate === newDateKey);
+                            if(newDayIndex !== -1) activeDateIndex.value = newDayIndex;
+                        }
+                    } else {
+                        if (!editingEvent.value.title || !editingEvent.value.time) return;
+                        itineraryData.value[newDateKey].push({ id: Date.now(), ...editingEvent.value });
+                        const newDayIndex = days.value.findIndex(d => d.fullDate === newDateKey);
+                        if(newDayIndex !== -1 && newDayIndex !== activeDateIndex.value) activeDateIndex.value = newDayIndex;
+                    }
+                    addingFromRestaurant.value = false;
+                    closeModal();
+                };
+
+                const deleteEvent = (id) => {
+                    if(!confirm('確定刪除？')) return;
+                    for (const dateKey in itineraryData.value) {
+                        itineraryData.value[dateKey] = itineraryData.value[dateKey].filter(e => e.id !== id);
+                    }
+                    if(showModal.value) closeModal();
+                };
+
+                // Sortable Init & Smart Time Swap
+                const initSortable = () => {
+                    const el = document.getElementById('itinerary-list');
+                    if (el && !sortableInstance.value) {
+                        sortableInstance.value = Sortable.create(el, {
+                            animation: 150,
+                            delay: 200, 
+                            delayOnTouchOnly: true,
+                            handle: '.group', 
+                            onEnd: (evt) => {
+                                const dateKey = days.value[activeDateIndex.value].fullDate;
+                                const list = [...itineraryData.value[dateKey]];
+                                
+                                const oldIndex = evt.oldIndex;
+                                const newIndex = evt.newIndex;
+
+                                if (oldIndex === newIndex) return;
+
+                                // Clone the item being moved
+                                const movedItem = list[oldIndex];
+                                const targetItem = list[newIndex];
+
+                                // --- Smart Time Swap Logic ---
+                                if (movedItem.time && targetItem.time) {
+                                    const tempTime = movedItem.time;
+                                    movedItem.time = targetItem.time;
+                                    targetItem.time = tempTime;
+                                }
+
+                                // Update array order
+                                list.splice(oldIndex, 1);
+                                list.splice(newIndex, 0, movedItem);
+                                
+                                itineraryData.value[dateKey] = list;
+                            }
+                        });
+                    }
+                };
+
+                const addRestaurant = () => {
+                    if(!newRestaurant.value.name) return;
+                    restaurants.value.push({ id: Date.now(), ...newRestaurant.value });
+                    newRestaurant.value = { name: '', location: '', note: '' };
+                    showAddRestaurantModal.value = false;
+                };
+
+                const deleteRestaurant = (id) => {
+                    if(confirm('移除此餐廳？')) restaurants.value = restaurants.value.filter(r => r.id !== id);
+                };
+
+                const addRestaurantToItinerary = (place) => {
+                    currentTab.value = 'itinerary';
+                    isEditing.value = false;
+                    addingFromRestaurant.value = true;
+                    const dateKey = days.value[activeDateIndex.value].fullDate;
+                    editingEvent.value = {
+                        dateKey: dateKey,
+                        time: '12:00',
+                        title: `🍽️ ${place.name}`,
+                        desc: `${place.location} - ${place.note}`,
+                        type: 'dining',
+                        locationUrl: '' 
+                    };
+                    showModal.value = true;
+                };
+
+                const totalCost = computed(() => expenses.value.reduce((acc, curr) => acc + curr.amount, 0));
+                const totalPaid = computed(() => expenses.value.filter(e => e.status === 'paid').reduce((acc, curr) => acc + curr.amount, 0));
+                const totalPending = computed(() => expenses.value.filter(e => e.status === 'pending').reduce((acc, curr) => acc + curr.amount, 0));
+
+                const addExpense = () => {
+                    if (!newExpense.value.item || !newExpense.value.amount) return;
+                    expenses.value.push({ 
+                        id: Date.now(), 
+                        item: newExpense.value.item, 
+                        amount: parseInt(newExpense.value.amount), 
+                        status: newExpense.value.status 
+                    });
+                    newExpense.value.item = ''; newExpense.value.amount = '';
+                };
+
+                const deleteExpense = (id) => {
+                    if(confirm('刪除紀錄？')) { expenses.value = expenses.value.filter(e => e.id !== id); }
+                };
+                
+                const toggleStatus = (exp) => {
+                    exp.status = exp.status === 'paid' ? 'pending' : 'paid';
+                };
+
+                const triggerBgUpload = () => { bgInput.value.click(); };
+                const handleBgUpload = (event) => {
+                    const file = event.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            bgImage.value = e.target.result;
+                            localStorage.setItem('user_bg_image', e.target.result);
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                };
+
+                const triggerAvatarUpload = () => { avatarInput.value.click(); };
+                const handleAvatarUpload = (event) => {
+                    const file = event.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            avatarImage.value = e.target.result;
+                            localStorage.setItem('user_avatar_image', e.target.result);
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                };
+
+                const saveDataToCloud = async () => {
+                    if (!isFirebaseEnabled.value || !db) return;
+                    isRemoteUpdate.value = true; 
+                    try {
+                        await setDoc(doc(db, "trips", TRIP_ID), {
+                            itinerary: itineraryData.value,
+                            expenses: expenses.value,
+                            restaurants: restaurants.value,
+                            lastUpdated: new Date()
+                        });
+                    } catch (e) {
+                        console.error("Cloud save failed:", e);
+                    } finally {
+                        setTimeout(() => isRemoteUpdate.value = false, 500);
+                    }
+                };
+
+                onMounted(() => {
+                    const DATA_VERSION = 'v20';
+                    const savedItinerary = localStorage.getItem(`vue_itinerary_${DATA_VERSION}`); 
+                    const savedExpenses = localStorage.getItem(`vue_expenses_${DATA_VERSION}`);
+                    const savedRestaurants = localStorage.getItem(`vue_restaurants_${DATA_VERSION}`);
+                    const savedBg = localStorage.getItem('user_bg_image');
+                    const savedAvatar = localStorage.getItem('user_avatar_image');
+                    
+                    if (savedItinerary) itineraryData.value = JSON.parse(savedItinerary);
+                    if (savedExpenses) expenses.value = JSON.parse(savedExpenses);
+                    if (savedRestaurants) restaurants.value = JSON.parse(savedRestaurants);
+                    if (savedBg) bgImage.value = savedBg;
+                    if (savedAvatar) avatarImage.value = savedAvatar;
+
+                    initSortable();
+
+                    if (firebaseConfig.apiKey) {
+                        try {
+                            const app = initializeApp(firebaseConfig);
+                            db = getFirestore(app);
+                            isFirebaseEnabled.value = true;
+                            onSnapshot(doc(db, "trips", TRIP_ID), (doc) => {
+                                if (doc.exists() && !isRemoteUpdate.value) {
+                                    const data = doc.data();
+                                    if(data.itinerary) itineraryData.value = data.itinerary;
+                                    if(data.expenses) expenses.value = data.expenses;
+                                    if(data.restaurants) restaurants.value = data.restaurants;
+                                }
+                            });
+                        } catch (e) {
+                            console.error("Firebase error:", e);
+                        }
+                    }
+                });
+
+                watch(activeDateIndex, () => {
+                    nextTick(() => {
+                        if(sortableInstance.value) sortableInstance.value.destroy();
+                        sortableInstance.value = null;
+                        initSortable();
+                    });
+                });
+
+                watch(itineraryData, (newVal) => {
+                    localStorage.setItem(`vue_itinerary_v20`, JSON.stringify(newVal));
+                    saveDataToCloud();
+                }, { deep: true });
+
+                watch(expenses, (newVal) => {
+                    localStorage.setItem(`vue_expenses_v20`, JSON.stringify(newVal));
+                    saveDataToCloud();
+                }, { deep: true });
+
+                watch(restaurants, (newVal) => {
+                    localStorage.setItem(`vue_restaurants_v20`, JSON.stringify(newVal));
+                    saveDataToCloud();
+                }, { deep: true });
+
+                watch(currentTab, () => {
+                    if(scrollContainer.value) scrollContainer.value.scrollTop = 0;
+                    if(currentTab.value === 'itinerary') nextTick(() => initSortable());
+                });
+
+                return { 
+                    currentYear, currentTab, activeDateIndex, days, currentDayData, 
+                    expenses, allExpenses, restaurants,
+                    newExpense, newRestaurant, showModal, showAddRestaurantModal, isEditing, editingEvent, addingFromRestaurant, imgError, scrollContainer,
+                    bgImage, bgInput, triggerBgUpload, handleBgUpload,
+                    avatarImage, avatarInput, triggerAvatarUpload, handleAvatarUpload,
+                    handleImageError, getWeatherIcon, getGoogleMapLink, getEventLink, getTabTitle,
+                    openAddModal, openEditModal, closeModal, saveEvent, deleteEvent,
+                    addRestaurant, deleteRestaurant, addRestaurantToItinerary,
+                    addExpense, deleteExpense, toggleStatus,
+                    totalCost, totalPaid, totalPending,
+                    isFirebaseEnabled
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
