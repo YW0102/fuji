@@ -52,10 +52,6 @@
         .card-bg-mask {
             background: linear-gradient(to bottom, rgba(0,0,0,0.1), rgba(0,0,0,0.6));
         }
-
-        /* Checkbox Animation */
-        .check-anim { transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
-        .check-anim:active { transform: scale(0.8); }
     </style>
 </head>
 <body class="antialiased">
@@ -73,10 +69,8 @@
                 <div class="absolute inset-0 bg-gradient-to-b from-black/40 to-black/10"></div>
             </div>
 
-            <!-- 1. 背景更換按鈕：移至右上角，避免與頭像重疊 -->
-            <button @click="triggerBgUpload" class="absolute top-6 right-6 z-20 bg-black/20 backdrop-blur-md px-3 py-1.5 rounded-full text-white/90 hover:bg-black/40 text-xs font-medium shadow-sm border border-white/10 flex items-center gap-1.5 transition-all">
-                <i class="fas fa-image"></i>
-                <span>更換背景</span>
+            <button @click="triggerBgUpload" class="absolute bottom-4 right-4 z-20 bg-black/30 backdrop-blur-md p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity text-white hover:bg-black/50">
+                <i class="fas fa-camera text-xs"></i>
             </button>
             <input type="file" ref="bgInput" class="hidden" accept="image/*" @change="handleBgUpload">
 
@@ -96,8 +90,6 @@
                         {{ getTabTitle(currentTab) }}
                     </h1>
                 </div>
-                
-                <!-- 頭像更換區域：保持在右下角 -->
                 <div class="relative group/avatar cursor-pointer shrink-0" @click="triggerAvatarUpload">
                     <div class="w-14 h-14 rounded-full bg-white/90 overflow-hidden border-2 border-white/50 shadow-lg p-0.5 relative">
                         <img :src="avatarImage" class="w-full h-full object-cover rounded-full">
@@ -423,6 +415,7 @@
                 
                 const isFirebaseEnabled = ref(false);
                 const isRemoteUpdate = ref(false); 
+                const isApplyingCloudUpdate = ref(false); // Fix Loop
                 let db = null;
                 const TRIP_ID = 'my-trip-2026';
 
@@ -824,7 +817,7 @@
                 };
 
                 const saveDataToCloud = async () => {
-                    if (!isFirebaseEnabled.value || !db) return;
+                    if (!isFirebaseEnabled.value || !db || isApplyingCloudUpdate.value) return; // Prevent Loop
                     isRemoteUpdate.value = true; 
                     try {
                         await setDoc(doc(db, "trips", TRIP_ID), {
@@ -845,7 +838,7 @@
                 };
 
                 onMounted(() => {
-                    const DATA_VERSION = 'v29'; // Update version to force refresh
+                    const DATA_VERSION = 'v31'; // Update version to force refresh
                     const savedItinerary = localStorage.getItem(`vue_itinerary_${DATA_VERSION}`); 
                     const savedExpenses = localStorage.getItem(`vue_expenses_${DATA_VERSION}`);
                     const savedRestaurants = localStorage.getItem(`vue_restaurants_${DATA_VERSION}`);
@@ -870,15 +863,21 @@
                             db = getFirestore(app);
                             isFirebaseEnabled.value = true;
                             onSnapshot(doc(db, "trips", TRIP_ID), (doc) => {
-                                if (doc.exists() && !isRemoteUpdate.value) {
+                                if (doc.exists()) {
                                     const data = doc.data();
+                                    isApplyingCloudUpdate.value = true; // Lock sync
+                                    
                                     if(data.tripTitle) tripTitle.value = data.tripTitle;
                                     if(data.itinerary) itineraryData.value = data.itinerary;
                                     if(data.expenses) expenses.value = data.expenses;
                                     if(data.restaurants) restaurants.value = data.restaurants;
                                     if(data.checklist) checklist.value = data.checklist;
-                                    if(data.bgImage) bgImage.value = data.bgImage; // Sync Images
-                                    if(data.avatarImage) avatarImage.value = data.avatarImage; // Sync Images
+                                    if(data.bgImage) bgImage.value = data.bgImage; 
+                                    if(data.avatarImage) avatarImage.value = data.avatarImage;
+                                    
+                                    nextTick(() => {
+                                        isApplyingCloudUpdate.value = false; // Unlock
+                                    });
                                 }
                             });
                         } catch (e) {
@@ -901,22 +900,22 @@
                 });
 
                 watch(itineraryData, (newVal) => {
-                    localStorage.setItem(`vue_itinerary_v29`, JSON.stringify(newVal));
+                    localStorage.setItem(`vue_itinerary_v31`, JSON.stringify(newVal));
                     saveDataToCloud();
                 }, { deep: true });
 
                 watch(expenses, (newVal) => {
-                    localStorage.setItem(`vue_expenses_v29`, JSON.stringify(newVal));
+                    localStorage.setItem(`vue_expenses_v31`, JSON.stringify(newVal));
                     saveDataToCloud();
                 }, { deep: true });
 
                 watch(restaurants, (newVal) => {
-                    localStorage.setItem(`vue_restaurants_v29`, JSON.stringify(newVal));
+                    localStorage.setItem(`vue_restaurants_v31`, JSON.stringify(newVal));
                     saveDataToCloud();
                 }, { deep: true });
                 
                 watch(checklist, (newVal) => {
-                    localStorage.setItem(`vue_checklist_v29`, JSON.stringify(newVal));
+                    localStorage.setItem(`vue_checklist_v31`, JSON.stringify(newVal));
                     saveDataToCloud();
                 }, { deep: true });
 
