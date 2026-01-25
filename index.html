@@ -73,8 +73,10 @@
                 <div class="absolute inset-0 bg-gradient-to-b from-black/40 to-black/10"></div>
             </div>
 
-            <button @click="triggerBgUpload" class="absolute bottom-4 right-4 z-20 bg-black/30 backdrop-blur-md p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity text-white hover:bg-black/50">
-                <i class="fas fa-camera text-xs"></i>
+            <!-- 1. 背景更換按鈕：移至右上角，避免與頭像重疊 -->
+            <button @click="triggerBgUpload" class="absolute top-6 right-6 z-20 bg-black/20 backdrop-blur-md px-3 py-1.5 rounded-full text-white/90 hover:bg-black/40 text-xs font-medium shadow-sm border border-white/10 flex items-center gap-1.5 transition-all">
+                <i class="fas fa-image"></i>
+                <span>更換背景</span>
             </button>
             <input type="file" ref="bgInput" class="hidden" accept="image/*" @change="handleBgUpload">
 
@@ -94,6 +96,8 @@
                         {{ getTabTitle(currentTab) }}
                     </h1>
                 </div>
+                
+                <!-- 頭像更換區域：保持在右下角 -->
                 <div class="relative group/avatar cursor-pointer shrink-0" @click="triggerAvatarUpload">
                     <div class="w-14 h-14 rounded-full bg-white/90 overflow-hidden border-2 border-white/50 shadow-lg p-0.5 relative">
                         <img :src="avatarImage" class="w-full h-full object-cover rounded-full">
@@ -553,6 +557,7 @@
                 const currentDayData = computed(() => {
                     const day = days.value[activeDateIndex.value];
                     const events = itineraryData.value[day.fullDate] || [];
+                    // Sortable handles visual order, no auto-sort by time here to allow custom order
                     return { ...day, events };
                 });
 
@@ -760,8 +765,27 @@
                     if (file) {
                         const reader = new FileReader();
                         reader.onload = (e) => {
-                            bgImage.value = e.target.result;
-                            localStorage.setItem('user_bg_image', e.target.result);
+                            // Use compressImage instead of raw file
+                            const img = new Image();
+                            img.onload = () => {
+                                const canvas = document.createElement('canvas');
+                                let width = img.width;
+                                let height = img.height;
+                                const maxWidth = 1024;
+                                if (width > maxWidth) {
+                                    height = height * (maxWidth / width);
+                                    width = maxWidth;
+                                }
+                                canvas.width = width;
+                                canvas.height = height;
+                                const ctx = canvas.getContext('2d');
+                                ctx.drawImage(img, 0, 0, width, height);
+                                const compressed = canvas.toDataURL('image/jpeg', 0.8);
+                                bgImage.value = compressed;
+                                localStorage.setItem('user_bg_image', compressed);
+                                saveDataToCloud(); // Save to cloud immediately
+                            };
+                            img.src = e.target.result;
                         };
                         reader.readAsDataURL(file);
                     }
@@ -773,8 +797,27 @@
                     if (file) {
                         const reader = new FileReader();
                         reader.onload = (e) => {
-                            avatarImage.value = e.target.result;
-                            localStorage.setItem('user_avatar_image', e.target.result);
+                             // Use compressImage logic inline or call function if hoisted
+                            const img = new Image();
+                            img.onload = () => {
+                                const canvas = document.createElement('canvas');
+                                let width = img.width;
+                                let height = img.height;
+                                const maxWidth = 300;
+                                if (width > maxWidth) {
+                                    height = height * (maxWidth / width);
+                                    width = maxWidth;
+                                }
+                                canvas.width = width;
+                                canvas.height = height;
+                                const ctx = canvas.getContext('2d');
+                                ctx.drawImage(img, 0, 0, width, height);
+                                const compressed = canvas.toDataURL('image/jpeg', 0.8);
+                                avatarImage.value = compressed;
+                                localStorage.setItem('user_avatar_image', compressed);
+                                saveDataToCloud(); // Save to cloud
+                            };
+                            img.src = e.target.result;
                         };
                         reader.readAsDataURL(file);
                     }
@@ -785,11 +828,13 @@
                     isRemoteUpdate.value = true; 
                     try {
                         await setDoc(doc(db, "trips", TRIP_ID), {
-                            tripTitle: tripTitle.value, // Save Title
+                            tripTitle: tripTitle.value, 
                             itinerary: itineraryData.value,
                             expenses: expenses.value,
                             restaurants: restaurants.value,
-                            checklist: checklist.value, // Save Checklist
+                            checklist: checklist.value, 
+                            bgImage: bgImage.value,        // Save Images
+                            avatarImage: avatarImage.value, // Save Images
                             lastUpdated: new Date()
                         });
                     } catch (e) {
@@ -800,7 +845,7 @@
                 };
 
                 onMounted(() => {
-                    const DATA_VERSION = 'v28';
+                    const DATA_VERSION = 'v29'; // Update version to force refresh
                     const savedItinerary = localStorage.getItem(`vue_itinerary_${DATA_VERSION}`); 
                     const savedExpenses = localStorage.getItem(`vue_expenses_${DATA_VERSION}`);
                     const savedRestaurants = localStorage.getItem(`vue_restaurants_${DATA_VERSION}`);
@@ -832,6 +877,8 @@
                                     if(data.expenses) expenses.value = data.expenses;
                                     if(data.restaurants) restaurants.value = data.restaurants;
                                     if(data.checklist) checklist.value = data.checklist;
+                                    if(data.bgImage) bgImage.value = data.bgImage; // Sync Images
+                                    if(data.avatarImage) avatarImage.value = data.avatarImage; // Sync Images
                                 }
                             });
                         } catch (e) {
@@ -854,22 +901,22 @@
                 });
 
                 watch(itineraryData, (newVal) => {
-                    localStorage.setItem(`vue_itinerary_v28`, JSON.stringify(newVal));
+                    localStorage.setItem(`vue_itinerary_v29`, JSON.stringify(newVal));
                     saveDataToCloud();
                 }, { deep: true });
 
                 watch(expenses, (newVal) => {
-                    localStorage.setItem(`vue_expenses_v28`, JSON.stringify(newVal));
+                    localStorage.setItem(`vue_expenses_v29`, JSON.stringify(newVal));
                     saveDataToCloud();
                 }, { deep: true });
 
                 watch(restaurants, (newVal) => {
-                    localStorage.setItem(`vue_restaurants_v28`, JSON.stringify(newVal));
+                    localStorage.setItem(`vue_restaurants_v29`, JSON.stringify(newVal));
                     saveDataToCloud();
                 }, { deep: true });
                 
                 watch(checklist, (newVal) => {
-                    localStorage.setItem(`vue_checklist_v28`, JSON.stringify(newVal));
+                    localStorage.setItem(`vue_checklist_v29`, JSON.stringify(newVal));
                     saveDataToCloud();
                 }, { deep: true });
 
