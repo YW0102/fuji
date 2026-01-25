@@ -52,6 +52,10 @@
         .card-bg-mask {
             background: linear-gradient(to bottom, rgba(0,0,0,0.1), rgba(0,0,0,0.6));
         }
+
+        /* Checkbox Animation */
+        .check-anim { transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .check-anim:active { transform: scale(0.8); }
     </style>
 </head>
 <body class="antialiased">
@@ -69,10 +73,8 @@
                 <div class="absolute inset-0 bg-gradient-to-b from-black/40 to-black/10"></div>
             </div>
 
-            <!-- 1. 背景更換按鈕 (移至右上角) -->
-            <button @click="triggerBgUpload" class="absolute top-6 right-6 z-20 bg-black/20 backdrop-blur-md px-3 py-1.5 rounded-full text-white/90 hover:bg-black/40 text-xs font-medium shadow-sm border border-white/10 flex items-center gap-1.5 transition-all">
-                <i class="fas fa-image"></i>
-                <span>更換背景</span>
+            <button @click="triggerBgUpload" class="absolute bottom-4 right-4 z-20 bg-black/30 backdrop-blur-md p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity text-white hover:bg-black/50">
+                <i class="fas fa-camera text-xs"></i>
             </button>
             <input type="file" ref="bgInput" class="hidden" accept="image/*" @change="handleBgUpload">
 
@@ -92,8 +94,6 @@
                         {{ getTabTitle(currentTab) }}
                     </h1>
                 </div>
-                
-                <!-- 1. 頭像更換區域 (保持在右下) -->
                 <div class="relative group/avatar cursor-pointer shrink-0" @click="triggerAvatarUpload">
                     <div class="w-14 h-14 rounded-full bg-white/90 overflow-hidden border-2 border-white/50 shadow-lg p-0.5 relative">
                         <img :src="avatarImage" class="w-full h-full object-cover rounded-full">
@@ -141,7 +141,10 @@
                                 <div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10 mix-blend-overlay"></div>
                                 <div class="flex justify-between items-start mb-6 relative z-10">
                                     <div class="bg-white/10 backdrop-blur-md px-3 py-1 rounded-full border border-white/10"><span class="text-xs font-bold tracking-wider">{{ event.airline }}</span></div>
-                                    <div class="text-right"><div class="text-xs opacity-60 font-medium">FLIGHT</div><div class="text-sm font-bold tracking-widest font-mono">{{ event.flightNo }}</div></div>
+                                    <div class="flex items-center gap-3">
+                                        <div class="text-right"><div class="text-xs opacity-60 font-medium">FLIGHT</div><div class="text-sm font-bold tracking-widest font-mono">{{ event.flightNo }}</div></div>
+                                        <button @click.stop="deleteEvent(event.id)" class="w-10 h-10 -mr-2 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors z-20"><i class="fas fa-trash-alt text-sm"></i></button>
+                                    </div>
                                 </div>
                                 <div class="flex justify-between items-center relative z-10">
                                     <div class="text-left">
@@ -189,6 +192,7 @@
                                         <p class="text-sm text-gray-500 leading-relaxed whitespace-pre-line">{{ event.desc }}</p>
                                     </div>
                                     <div class="flex flex-col gap-2 justify-center">
+                                        <button @click.stop="deleteEvent(event.id)" class="w-10 h-10 flex items-center justify-center text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-full transition-all z-20"><i class="fas fa-trash-alt text-sm"></i></button>
                                         <a :href="getEventLink(event)" target="_blank" @click.stop class="w-10 h-10 rounded-full bg-gray-100 text-blue-500 flex items-center justify-center hover:bg-blue-500 hover:text-white transition-all shadow-sm"><i class="fas fa-location-arrow text-sm"></i></a>
                                     </div>
                                 </div>
@@ -262,13 +266,45 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- 待辦事項 Tab -->
+                <div v-else-if="currentTab === 'checklist'" key="checklist">
+                    <div class="bg-white rounded-[24px] p-1 ios-shadow flex items-center mb-6 mt-4">
+                        <input v-model="newTodo" type="text" placeholder="新增待辦事項..." class="flex-1 bg-transparent border-0 px-4 py-3 text-sm focus:ring-0">
+                        <button @click="addTodo" class="w-10 h-10 bg-indigo-500 rounded-full text-white flex items-center justify-center shadow-md m-1 active:scale-90 transition-transform"><i class="fas fa-plus text-sm"></i></button>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div v-for="todo in checklist" :key="todo.id" class="flex items-center p-4 bg-white rounded-2xl border border-gray-100 transition-all duration-200" :class="{'opacity-60': todo.completed}">
+                            <div @click="toggleTodo(todo)" class="w-6 h-6 rounded-full border-2 flex items-center justify-center cursor-pointer mr-3 check-anim" :class="todo.completed ? 'bg-green-500 border-green-500' : 'border-gray-300'">
+                                <i v-if="todo.completed" class="fas fa-check text-white text-xs"></i>
+                            </div>
+                            <span class="flex-1 text-sm font-medium text-gray-700" :class="{'line-through text-gray-400': todo.completed}">{{ todo.text }}</span>
+                            <button @click="deleteTodo(todo.id)" class="text-gray-300 hover:text-red-500 p-2"><i class="fas fa-trash-alt"></i></button>
+                        </div>
+                        <div v-if="checklist.length === 0" class="text-center py-10 text-gray-400 text-sm">
+                            <i class="fas fa-clipboard-check text-4xl mb-3 block opacity-30"></i>
+                            太棒了！所有事項都完成了
+                        </div>
+                    </div>
+                </div>
             </transition>
         </main>
 
-        <nav class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-[#1C1C1E]/80 backdrop-blur-xl text-white/50 rounded-full px-2 py-2 flex items-center gap-1 shadow-2xl border border-white/10 z-50 transition-all duration-300">
-            <button @click="currentTab = 'itinerary'" :class="currentTab === 'itinerary' ? 'bg-white text-black' : 'hover:text-white'" class="px-6 py-3 rounded-full flex items-center gap-2 transition-all"><i class="fas fa-calendar-alt text-lg"></i><span v-if="currentTab === 'itinerary'" class="text-xs font-bold">行程</span></button>
-            <button @click="currentTab = 'dining'" :class="currentTab === 'dining' ? 'bg-white text-black' : 'hover:text-white'" class="px-6 py-3 rounded-full flex items-center gap-2 transition-all"><i class="fas fa-utensils text-lg"></i><span v-if="currentTab === 'dining'" class="text-xs font-bold">美食</span></button>
-            <button @click="currentTab = 'wallet'" :class="currentTab === 'wallet' ? 'bg-white text-black' : 'hover:text-white'" class="px-6 py-3 rounded-full flex items-center gap-2 transition-all"><i class="fas fa-wallet text-lg"></i><span v-if="currentTab === 'wallet'" class="text-xs font-bold">記帳</span></button>
+        <!-- 底部導航 -->
+        <nav class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-[#1C1C1E]/80 backdrop-blur-xl text-white/50 rounded-full px-2 py-2 flex items-center gap-1 shadow-2xl border border-white/10 z-50 transition-all duration-300 w-[95%] max-w-[380px] justify-between">
+            <button @click="currentTab = 'itinerary'" :class="currentTab === 'itinerary' ? 'bg-white text-black' : 'hover:text-white'" class="flex-1 py-3 rounded-full flex flex-col items-center justify-center gap-1 transition-all">
+                <i class="fas fa-calendar-alt text-lg"></i><span v-if="currentTab === 'itinerary'" class="text-[10px] font-bold leading-none">行程</span>
+            </button>
+            <button @click="currentTab = 'dining'" :class="currentTab === 'dining' ? 'bg-white text-black' : 'hover:text-white'" class="flex-1 py-3 rounded-full flex flex-col items-center justify-center gap-1 transition-all">
+                <i class="fas fa-utensils text-lg"></i><span v-if="currentTab === 'dining'" class="text-[10px] font-bold leading-none">美食</span>
+            </button>
+            <button @click="currentTab = 'wallet'" :class="currentTab === 'wallet' ? 'bg-white text-black' : 'hover:text-white'" class="flex-1 py-3 rounded-full flex flex-col items-center justify-center gap-1 transition-all">
+                <i class="fas fa-wallet text-lg"></i><span v-if="currentTab === 'wallet'" class="text-[10px] font-bold leading-none">記帳</span>
+            </button>
+            <button @click="currentTab = 'checklist'" :class="currentTab === 'checklist' ? 'bg-white text-black' : 'hover:text-white'" class="flex-1 py-3 rounded-full flex flex-col items-center justify-center gap-1 transition-all">
+                <i class="fas fa-tasks text-lg"></i><span v-if="currentTab === 'checklist'" class="text-[10px] font-bold leading-none">待辦</span>
+            </button>
         </nav>
 
         <!-- Edit/Add Modal (Itinerary) -->
@@ -354,13 +390,9 @@
         // 🚨 請把您的 Firebase Config 貼在下方
         // ============================================
         const firebaseConfig = {
-    apiKey: "AIzaSyCLrq4AilWiVCuhQxIjEAjISzWUIbTvPNc",
-    authDomain: "fuji-eb945.firebaseapp.com",
-    projectId: "fuji-eb945",
-    storageBucket: "fuji-eb945.firebasestorage.app",
-    messagingSenderId: "3255251380",
-    appId: "1:3255251380:web:87fe0cc88acc5cc48202e1",
-    measurementId: "G-EVLSFRH6YW"
+            // apiKey: "...",
+            // authDomain: "...",
+            // ...
         };
 
         createApp({
@@ -381,8 +413,9 @@
                 const avatarImage = ref('https://cdn-icons-png.flaticon.com/512/3220/3220664.png');
                 const avatarInput = ref(null);
                 const sortableInstance = ref(null);
-                const tripTitle = ref('富士山+滑雪GOGO');
+                const tripTitle = ref('2026 日本鐵人・富士滑雪行');
                 const locationFilter = ref('全部');
+                const newTodo = ref('');
                 
                 const isFirebaseEnabled = ref(false);
                 const isRemoteUpdate = ref(false); 
@@ -392,100 +425,106 @@
                 const handleImageError = () => { imgError.value = true; };
 
                 const days = ref([
-                    { dayNum: '22', shortDate: 'Sun', fullDate: '2026-02-22', title: '抵達東京', location: '池袋', weather: 'cloudy', temp: 8 },
-                    { dayNum: '23', shortDate: 'Mon', fullDate: '2026-02-23', title: '富士山移動', location: '河口湖', weather: 'sunny', temp: 5 },
-                    { dayNum: '24', shortDate: 'Tue', fullDate: '2026-02-24', title: '五湖自駕', location: '河口湖', weather: 'sunny', temp: 4 },
-                    { dayNum: '25', shortDate: 'Wed', fullDate: '2026-02-25', title: '跨縣移動', location: '越後湯澤', weather: 'cloudy', temp: 1 },
-                    { dayNum: '26', shortDate: 'Thu', fullDate: '2026-02-26', title: '滑雪特訓', location: '岩原雪場', weather: 'snow', temp: -5 },
-                    { dayNum: '27', shortDate: 'Fri', fullDate: '2026-02-27', title: '撤退回京', location: '上野', weather: 'sunny', temp: 9 },
-                    { dayNum: '28', shortDate: 'Sat', fullDate: '2026-02-28', title: '最後採購', location: '成田', weather: 'sunny', temp: 11 },
-                    { dayNum: '01', shortDate: 'Sun', fullDate: '2026-03-01', title: '返台', location: '機場', weather: 'cloudy', temp: 8 },
+                    { dayNum: '22', shortDate: 'Sun', fullDate: '2026-02-22', title: '東京・池袋', location: '池袋', weather: 'cloudy', temp: 8 },
+                    { dayNum: '23', shortDate: 'Mon', fullDate: '2026-02-23', title: '富士山・河口湖', location: '河口湖', weather: 'sunny', temp: 5 },
+                    { dayNum: '24', shortDate: 'Tue', fullDate: '2026-02-24', title: '富士五湖', location: '河口湖', weather: 'sunny', temp: 4 },
+                    { dayNum: '25', shortDate: 'Wed', fullDate: '2026-02-25', title: '移動日・越後湯澤', location: '越後湯澤', weather: 'cloudy', temp: 1 },
+                    { dayNum: '26', shortDate: 'Thu', fullDate: '2026-02-26', title: '越後湯澤', location: '岩原雪場', weather: 'snow', temp: -5 },
+                    { dayNum: '27', shortDate: 'Fri', fullDate: '2026-02-27', title: '湯澤→上野', location: '上野', weather: 'sunny', temp: 9 },
+                    { dayNum: '28', shortDate: 'Sat', fullDate: '2026-02-28', title: '東京・澀谷', location: '澀谷', weather: 'sunny', temp: 11 },
+                    { dayNum: '01', shortDate: 'Sun', fullDate: '2026-03-01', title: '成田機場 T3', location: '機場', weather: 'cloudy', temp: 8 },
                 ]);
 
                 const itineraryData = ref({
                     '2026-02-22': [
                         { id: 100, type: 'flight', airline: 'ZIPAIR', flightNo: 'ZG 786', depCode: 'TPE', depTime: '15:25', depTerminal: 'T1', arrCode: 'NRT', arrTime: '19:30', arrTerminal: 'T1 北翼', duration: '3h 05m' },
-                        { id: 101, time: '20:30', title: '搭乘 Skyliner', desc: '前往日暮里 → 轉山手線至池袋\n入境審查約 1 小時' },
-                        { id: 102, time: '22:00', title: 'Super Hotel 池袋北口', desc: 'Check-in', locationUrl: 'https://maps.app.goo.gl/example' }
+                        { id: 101, time: '20:43', title: 'Skyliner + JR 移動 (前往池袋)', desc: 'Skyliner 至日暮里轉山手線', locationUrl: 'https://maps.app.goo.gl/example' },
+                        { id: 102, time: '22:45', title: '晚餐：無敵家拉麵 (池袋東口)', desc: '必吃排隊美食', type: 'dining' }
                     ],
                     '2026-02-23': [
-                        { id: 201, time: '09:30', title: '池袋 → 新宿', desc: '搭車至新宿站' },
-                        { id: 202, time: '10:30', title: '搭乘富士回遊', desc: '需搶票！\n行李：提早排隊搶車廂連接處行李架' },
-                        { id: 203, time: '12:17', title: '抵達富士山站', desc: '' },
-                        { id: 204, time: '12:30', title: 'ORIX Rent-A-Car 富士山站店', desc: '費用 20,570 円\n行李：29吋放後車廂，20吋放後座' },
-                        { id: 205, time: '14:00', title: '午餐 & 採購', desc: '富士吉田午餐 → 超市採購' },
-                        { id: 206, time: '18:00', title: '民宿 Check-in', desc: '河口湖大石民宿' },
-                        { id: 207, time: '20:00', title: '河口湖冬花火', desc: '晚上看煙火' }
+                        { id: 201, time: '09:30', title: '富士回遊 11號 (新宿→富士山站)', desc: '需搶票' },
+                        { id: 202, time: '11:22', title: '抵達 & ORIX 取車', desc: '車暫停/徒步移動' },
+                        { id: 203, time: '11:40', title: '徒步：午餐(櫻井) & 日川時計店拍照', desc: '網美打卡點' },
+                        { id: 204, time: '13:30', title: '開車出發：北口本宮淺間神社 & 新屋山神社', desc: '金運神社' },
+                        { id: 205, time: '15:00', title: 'Montbell 富士吉田店採購', desc: '裝備補給' },
+                        { id: 206, time: '16:00', title: '忍野八海', desc: '視時間狀況決定' },
+                        { id: 207, time: '17:00', title: 'Ogino 超市採買', desc: '煙火大會補給' },
+                        { id: 208, time: '17:40', title: 'Check-in 大石民宿', desc: '河口湖大石民宿' },
+                        { id: 209, time: '18:15', title: '晚餐：不動餺飥 (北本店)', desc: '必吃鄉土料理', type: 'dining' },
+                        { id: 210, time: '20:00', title: '河口湖冬花火 (大石公園)', desc: '冬季限定', bgUrl: 'https://images.unsplash.com/photo-1490806843957-31f4c9a91c65?q=80&w=1000' }
                     ],
                     '2026-02-24': [
-                        { id: 301, time: '09:00', title: '富士五湖自駕遊', desc: '西湖合掌村、精進湖、本栖湖、忍野八海\n行李：丟民宿或車上，輕鬆玩' },
-                        { id: 302, time: '18:00', title: '返回民宿', desc: '河口湖大石民宿' }
+                        { id: 301, time: '09:10', title: '山中湖 (長池親水公園)', desc: '拍逆富士' },
+                        { id: 302, time: '11:00', title: '富士山夢之大橋', desc: '網美打卡點' },
+                        { id: 303, time: '12:00', title: '午餐：富士宮炒麵', desc: '當地特色美食', type: 'dining' },
+                        { id: 304, time: '15:20', title: '西湖 療癒之里', desc: '16:00 截止' },
+                        { id: 305, time: '19:30', title: 'Ogino 超市半額和牛採購', desc: '晚餐自理' }
                     ],
                     '2026-02-25': [
-                        { id: 401, time: '09:00', title: '新倉山淺間公園', desc: '上午行程' },
-                        { id: 402, time: '11:30', title: '富士山站還車', desc: '準時還車' },
-                        { id: 403, time: '12:20', title: '搭高速巴士往新宿', desc: '需訂票\n行李：放巴士底層行李艙' },
-                        { id: 404, time: '14:10', title: '抵達新宿 → 大宮', desc: '轉乘 JR 埼京線至大宮\n行李：通勤電車，請往車頭/車尾移動' },
-                        { id: 405, time: '15:45', title: '搭新幹線往湯澤', desc: '大宮 → 越後湯澤\n🔥 務必預約「車廂最後一排座位」放行李' },
-                        { id: 406, time: '16:35', title: '抵達越後湯澤', desc: '搭計程車去民宿 (避免雪地拖行李)' },
-                        { id: 407, time: '17:30', title: '民宿 Check-in', desc: '越後湯澤民宿' }
+                        { id: 401, time: '10:20', title: '還車 (ORIX 富士山站)', desc: '準時還車' },
+                        { id: 402, time: '11:59', title: '高速巴士 (富士山站→新宿)', desc: '需訂票' },
+                        { id: 403, time: '14:35', title: 'JR 埼京線 (新宿→大宮)', desc: '轉乘' },
+                        { id: 404, time: '16:05', title: '新幹線 Toki 329 (大宮→越後湯澤)', desc: '前往雪國' },
+                        { id: 405, time: '16:56', title: '抵達湯澤 (爆彈飯糰/清酒館)', desc: '車站內覓食' }
                     ],
                     '2026-02-26': [
-                        { id: 501, time: '09:00', title: 'SB Station 租裝備', desc: '位於岩原滑雪場旁邊' },
-                        { id: 502, time: '09:30', title: '滑雪 Day 1', desc: '全天教練課' },
-                        { id: 503, time: '18:00', title: '民宿休息', desc: '越後湯澤民宿' }
+                        { id: 501, time: '09:00', title: '全日私人教練課 (岩原滑雪場)', desc: 'Leg Day', bgUrl: 'https://images.unsplash.com/photo-1551698618-1dfe5d97d256?q=80&w=1000' },
+                        { id: 502, time: '12:00', title: '午餐：Pittore 窯烤披薩', desc: '雪場人氣美食', type: 'dining' },
+                        { id: 503, time: '18:00', title: '晚餐：Lawson 超商派對', desc: '民宿內享用', type: 'dining' }
                     ],
                     '2026-02-27': [
-                        { id: 601, time: '09:00', title: '滑雪 Day 2', desc: '上午：半天教練課\n下午：練習至 16:30' },
-                        { id: 602, time: '16:30', title: '歸還裝備', desc: 'SB Station' },
-                        { id: 603, time: '18:30', title: '搭新幹線回上野', desc: '需搶票\n🔥 務必預約「車廂最後一排座位」' },
-                        { id: 604, time: '20:00', title: '抵達上野站', desc: '搭計程車去飯店 (約 800-1000 日圓)' },
-                        { id: 605, time: '20:30', title: 'APA Hotel 上野站南', desc: 'Check-in' }
+                        { id: 601, time: '09:00', title: '半日自主滑雪練習', desc: '驗收成果', bgUrl: 'https://images.unsplash.com/photo-1486328328775-9273c524032d?q=80&w=1000' },
+                        { id: 602, time: '17:15', title: '計程車前往車站', desc: '前往越後湯澤站' },
+                        { id: 603, time: '18:40', title: '新幹線 (湯澤→上野)', desc: '需搶票' },
+                        { id: 604, time: '21:00', title: '晚餐：上野居酒屋', desc: '慶功宴', type: 'dining' }
                     ],
                     '2026-02-28': [
-                        { id: 701, time: '09:00', title: '退房 & 寄行李', desc: '搭計程車把行李載去「京成上野站置物櫃」寄放' },
-                        { id: 702, time: '10:00', title: '東京採購', desc: '淺草、上野阿美橫町、多慶屋' },
-                        { id: 703, time: '19:00', title: '前往機場', desc: '京成上野站領行李 → 搭車去成田' },
-                        { id: 704, time: '20:30', title: '東橫INN 成田機場', desc: 'Check-in' }
+                        { id: 701, time: '06:30', title: '皇居晨跑 5km', desc: '東京Run', bgUrl: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?q=80&w=1000' },
+                        { id: 702, time: '10:20', title: '淺草雷門快閃 (銀座線)', desc: '觀光客模式' },
+                        { id: 703, time: '12:30', title: '午餐：敘敘苑 (澀谷店)', desc: '高級燒肉', type: 'dining' },
+                        { id: 704, time: '16:40', title: '澀谷 Sky 夕陽', desc: '需搶票', bgUrl: 'https://images.unsplash.com/photo-1536098561742-ca998e48cbcc?q=80&w=1000' },
+                        { id: 705, time: '20:00', title: 'Skyliner (上野→成田)', desc: '前往機場住宿' }
                     ],
                     '2026-03-01': [
-                        { id: 801, time: '06:15', title: '前往機場', desc: '搭飯店接駁車至第三航廈 (T3)' },
-                        { id: 802, type: 'flight', airline: 'Jetstar', flightNo: 'GK 13', depCode: 'NRT', depTime: '08:30', depTerminal: 'T3', arrCode: 'TPE', arrTime: '11:50', arrTerminal: 'T1', duration: '4h 20m' }
+                        { id: 801, time: '06:00', title: '飯店接駁車', desc: '至 T2 下車' },
+                        { id: 802, time: '06:15', title: '步行前往 T3', desc: '約 15 分鐘' },
+                        { id: 803, type: 'flight', airline: 'Jetstar', flightNo: 'GK 13', depCode: 'NRT', depTime: '08:55', depTerminal: 'T3', arrCode: 'TPE', arrTime: '11:50', arrTerminal: 'T1', duration: '4h 20m' }
                     ]
                 });
 
                 const restaurants = ref([
-                    { id: 1, name: '富士吉田烏龍麵', location: '河口湖', note: '必吃鄉土料理，麵條非常有嚼勁' },
-                    { id: 2, name: '中野屋 (Nakanoya)', location: '越後湯澤', note: '車站東口名店，必點舞茸天婦羅' },
-                    { id: 3, name: '保良 (Yasuyoshi) 燒肉', location: '越後湯澤', note: '在地人推薦，務必提前預約' },
-                    { id: 4, name: '名代 宇奈とと', location: '上野', note: '平價鰻魚飯，CP值超高' },
+                    { id: 1, name: '無敵家拉麵', location: '池袋', note: '必吃排隊美食' },
+                    { id: 2, name: '櫻井烏龍麵', location: '河口湖', note: '當地人推薦' },
+                    { id: 3, name: '不動餺飥 (北本店)', location: '河口湖', note: '鄉土料理' },
+                    { id: 4, name: 'Pittore 窯烤披薩', location: '越後湯澤', note: '岩原雪場內' },
+                    { id: 5, name: '敘敘苑 (澀谷店)', location: '東京', note: '午間套餐划算' }
                 ]);
 
                 const expenses = ref([
                     { id: 1, item: '去程機票 (2/22)', amount: 7400, status: 'paid' },
                     { id: 2, item: '回程機票 (3/1)', amount: 14414, status: 'paid' },
-                    { id: 3, item: '住宿: 池袋 Super Hotel', amount: 3717, status: 'paid' },
+                    { id: 3, item: '住宿: 東京 (池袋/上野/成田)', amount: 9035, status: 'paid' },
                     { id: 4, item: '住宿: 河口湖大石民宿 (2晚)', amount: 5433, status: 'paid' },
-                    { id: 5, item: '住宿: 越後湯澤民宿 (2晚)', amount: 7002, status: 'paid' },
-                    { id: 6, item: '住宿: APA Hotel 上野站南', amount: 3324, status: 'paid' },
-                    { id: 7, item: '住宿: 東橫INN 成田機場', amount: 1994, status: 'paid' },
-                    { id: 8, item: '滑雪教練費', amount: 18868, status: 'paid' },
-                    { id: 9, item: '早鳥雪票 (4張)', amount: 2898, status: 'paid' },
-                    { id: 10, item: '自購裝備 (淘寶+迪卡儂)', amount: 9387, status: 'paid' },
-                    { id: 11, item: '補買裝備 (手套/護臀)', amount: 1500, status: 'pending' },
-                    { id: 12, item: '現場租借裝備', amount: 7040, status: 'pending' },
-                    { id: 13, item: '租車費用 (含保險/雪胎)', amount: 4525, status: 'pending' },
-                    { id: 14, item: '租車油資', amount: 440, status: 'pending' },
-                    { id: 15, item: 'Skyliner 機場快線', amount: 1130, status: 'pending' },
-                    { id: 16, item: '富士回遊特急', amount: 1820, status: 'pending' },
-                    { id: 17, item: '高速巴士 (富士山-新宿)', amount: 970, status: 'pending' },
-                    { id: 18, item: '市區 JR 電車', amount: 500, status: 'pending' },
-                    { id: 19, item: '新幹線 (大宮-湯澤)', amount: 2640, status: 'pending' },
-                    { id: 20, item: '新幹線 (湯澤-上野)', amount: 2760, status: 'pending' },
-                    { id: 21, item: '計程車 (接駁)', amount: 1350, status: 'pending' },
-                    { id: 22, item: '成田機場交通', amount: 460, status: 'pending' },
-                    { id: 23, item: '餐飲/門票/購物金', amount: 19000, status: 'pending' },
-                    { id: 24, item: '保險/網卡', amount: 3000, status: 'pending' }
+                    { id: 5, item: '住宿: 越後湯澤高野屋 (2晚)', amount: 7002, status: 'paid' },
+                    { id: 6, item: '滑雪教練 (1.5天)', amount: 18868, status: 'paid' },
+                    { id: 7, item: '早鳥雪票 (2日)', amount: 2898, status: 'paid' },
+                    { id: 8, item: '個人裝備 (淘寶+迪卡儂)', amount: 9387, status: 'paid' },
+                    { id: 9, item: '交通: 富士回遊', amount: 1594, status: 'paid' },
+                    { id: 10, item: '交通: 高速巴士', amount: 875, status: 'paid' },
+                    { id: 11, item: '交通: 新幹線(去)', amount: 2406, status: 'paid' },
+                    { id: 12, item: '雜項: 駕照譯本', amount: 143, status: 'paid' },
+                    { id: 13, item: '現場雪具租賃 (預估)', amount: 5000, status: 'pending' },
+                    { id: 14, item: 'ORIX 租車費 (現場)', amount: 4525, status: 'pending' },
+                    { id: 15, item: '回程交通/地鐵 (預估)', amount: 3420, status: 'pending' },
+                    { id: 16, item: '生活費/門票 (預估)', amount: 24000, status: 'pending' }
+                ]);
+                
+                const checklist = ref([
+                    { id: 1, text: "Day 1: 成田機場領取 JR 車票", completed: false },
+                    { id: 2, text: "檢查護照有效期", completed: true },
+                    { id: 3, text: "申請日本入境 VJW", completed: false },
+                    { id: 4, text: "購買 eSIM / 漫遊", completed: false },
+                    { id: 5, text: "確認駕照譯本", completed: true }
                 ]);
 
                 // Edit Logic
@@ -521,6 +560,7 @@
                     if(tab === 'itinerary') return tripTitle.value;
                     if(tab === 'dining') return 'Dining';
                     if(tab === 'wallet') return 'Wallet';
+                    if(tab === 'checklist') return 'Checklist';
                     return '';
                 };
 
@@ -687,6 +727,15 @@
                 const toggleStatus = (exp) => {
                     exp.status = exp.status === 'paid' ? 'pending' : 'paid';
                 };
+                
+                // Checklist Logic
+                const addTodo = () => {
+                    if (!newTodo.value.trim()) return;
+                    checklist.value.push({ id: Date.now(), text: newTodo.value, completed: false });
+                    newTodo.value = '';
+                };
+                const toggleTodo = (todo) => { todo.completed = !todo.completed; };
+                const deleteTodo = (id) => { checklist.value = checklist.value.filter(t => t.id !== id); };
 
                 const triggerBgUpload = () => { bgInput.value.click(); };
                 const handleBgUpload = (event) => {
@@ -723,6 +772,7 @@
                             itinerary: itineraryData.value,
                             expenses: expenses.value,
                             restaurants: restaurants.value,
+                            checklist: checklist.value, // Save Checklist
                             lastUpdated: new Date()
                         });
                     } catch (e) {
@@ -733,10 +783,11 @@
                 };
 
                 onMounted(() => {
-                    const DATA_VERSION = 'v22';
+                    const DATA_VERSION = 'v27';
                     const savedItinerary = localStorage.getItem(`vue_itinerary_${DATA_VERSION}`); 
                     const savedExpenses = localStorage.getItem(`vue_expenses_${DATA_VERSION}`);
                     const savedRestaurants = localStorage.getItem(`vue_restaurants_${DATA_VERSION}`);
+                    const savedChecklist = localStorage.getItem(`vue_checklist_${DATA_VERSION}`);
                     const savedBg = localStorage.getItem('user_bg_image');
                     const savedAvatar = localStorage.getItem('user_avatar_image');
                     const savedTitle = localStorage.getItem('user_trip_title');
@@ -744,6 +795,7 @@
                     if (savedItinerary) itineraryData.value = JSON.parse(savedItinerary);
                     if (savedExpenses) expenses.value = JSON.parse(savedExpenses);
                     if (savedRestaurants) restaurants.value = JSON.parse(savedRestaurants);
+                    if (savedChecklist) checklist.value = JSON.parse(savedChecklist);
                     if (savedBg) bgImage.value = savedBg;
                     if (savedAvatar) avatarImage.value = savedAvatar;
                     if (savedTitle) tripTitle.value = savedTitle;
@@ -762,6 +814,7 @@
                                     if(data.itinerary) itineraryData.value = data.itinerary;
                                     if(data.expenses) expenses.value = data.expenses;
                                     if(data.restaurants) restaurants.value = data.restaurants;
+                                    if(data.checklist) checklist.value = data.checklist;
                                 }
                             });
                         } catch (e) {
@@ -784,17 +837,22 @@
                 });
 
                 watch(itineraryData, (newVal) => {
-                    localStorage.setItem(`vue_itinerary_v22`, JSON.stringify(newVal));
+                    localStorage.setItem(`vue_itinerary_v27`, JSON.stringify(newVal));
                     saveDataToCloud();
                 }, { deep: true });
 
                 watch(expenses, (newVal) => {
-                    localStorage.setItem(`vue_expenses_v22`, JSON.stringify(newVal));
+                    localStorage.setItem(`vue_expenses_v27`, JSON.stringify(newVal));
                     saveDataToCloud();
                 }, { deep: true });
 
                 watch(restaurants, (newVal) => {
-                    localStorage.setItem(`vue_restaurants_v22`, JSON.stringify(newVal));
+                    localStorage.setItem(`vue_restaurants_v27`, JSON.stringify(newVal));
+                    saveDataToCloud();
+                }, { deep: true });
+                
+                watch(checklist, (newVal) => {
+                    localStorage.setItem(`vue_checklist_v27`, JSON.stringify(newVal));
                     saveDataToCloud();
                 }, { deep: true });
 
@@ -805,8 +863,8 @@
 
                 return { 
                     currentYear, currentTab, activeDateIndex, days, currentDayData, 
-                    expenses, allExpenses, restaurants,
-                    newExpense, newRestaurant, showModal, showAddRestaurantModal, isEditing, isEditingRestaurant, editingEvent, addingFromRestaurant, imgError, scrollContainer,
+                    expenses, allExpenses, restaurants, checklist,
+                    newExpense, newRestaurant, newTodo, showModal, showAddRestaurantModal, isEditing, isEditingRestaurant, editingEvent, addingFromRestaurant, imgError, scrollContainer,
                     bgImage, bgInput, triggerBgUpload, handleBgUpload,
                     avatarImage, avatarInput, triggerAvatarUpload, handleAvatarUpload,
                     tripTitle, locationFilter, uniqueLocations, filteredRestaurants,
@@ -814,6 +872,7 @@
                     openAddModal, openEditModal, closeModal, saveEvent, deleteEvent,
                     saveRestaurant, deleteRestaurant, addRestaurantToItinerary, openAddRestaurantModal, openEditRestaurantModal,
                     addExpense, deleteExpense, toggleStatus,
+                    addTodo, toggleTodo, deleteTodo,
                     totalCost, totalPaid, totalPending,
                     isFirebaseEnabled
                 };
